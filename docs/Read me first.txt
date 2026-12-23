@@ -1,0 +1,9 @@
+Window Gravity
+
+1. Open window-gravity.exe. If Windows says it protected your PC, choose More info, then Run anyway.
+2. Press Win+Shift+G to drop your windows. Grab one and throw it.
+3. Press Win+Shift+G again, or Esc, to put everything back.
+
+Its icon is next to the clock, possibly behind the ^ arrow. Click it to quit.
+
+https://github.com/JlordS32/window-gravity

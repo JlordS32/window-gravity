@@ -39,7 +39,7 @@ Start-Sleep 2
 Start-Process target\release\window-gravity.exe
 Start-Sleep 2
 Picture "1-before"
-Press 0x11, 0x12, 0x47
+Press 0x5B, 0x10, 0x47
 foreach ($frame in 1..6) { Start-Sleep -Milliseconds 150; Picture "2-fall-$frame" }
 Start-Sleep 5
 Picture "3-pile"

@@ -32,7 +32,7 @@ mod demo {
         },
         Page {
             title: "Notes",
-            lines: &["1. Look busy", "2. Press Ctrl+Alt+G", "3. Look less busy"],
+            lines: &["1. Look busy", "2. Press Win+Shift+G", "3. Look less busy"],
             paper: rgb(255, 246, 205),
             ink: rgb(92, 64, 10),
             accent: rgb(245, 180, 30),

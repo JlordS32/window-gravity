@@ -5,10 +5,12 @@ const BOUNCE: f32 = 0.35;
 const BOUNCE_ABOVE: f32 = 150.0;
 const FRICTION: f32 = 0.5;
 const TIP: f32 = 900.0;
+const SHOVE: f32 = 4000.0;
 const SLOP: f32 = 0.5;
 const PUSH_APART: f32 = 2500.0;
 const STILL: f32 = 12.0;
 const REST_AFTER: f32 = 0.4;
+const TIPS_FOR: f32 = 8.0;
 const LAYER_FILL: f32 = 0.7;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -31,11 +33,12 @@ pub struct Body {
     pub present: bool,
     layer: usize,
     support: Option<(f32, f32)>,
+    slide: f32,
 }
 
 impl Body {
     pub fn new(x: f32, y: f32, w: f32, h: f32) -> Self {
-        Self { x, y, w, h, vx: 0.0, vy: 0.0, hold: None, present: true, layer: 0, support: None }
+        Self { x, y, w, h, vx: 0.0, vy: 0.0, hold: None, present: true, layer: 0, support: None, slide: 0.0 }
     }
 
     fn lightness(&self) -> f32 {
@@ -49,7 +52,7 @@ impl Body {
         )
     }
 
-    fn tipping(&self) -> f32 {
+    pub fn tipping(&self) -> f32 {
         let middle = self.x + self.w / 2.0;
         match self.support {
             Some((left, _)) if middle < left => -1.0,
@@ -76,15 +79,18 @@ pub struct World {
     pub open_top: bool,
     spare: f32,
     still: f32,
+    awake: f32,
+    stacked: Vec<(usize, usize)>,
 }
 
 impl World {
     pub fn new(area: Area) -> Self {
-        Self { area, bodies: Vec::new(), open_top: true, spare: 0.0, still: 0.0 }
+        Self { area, bodies: Vec::new(), open_top: true, spare: 0.0, still: 0.0, awake: 0.0, stacked: Vec::new() }
     }
 
     pub fn wake(&mut self) {
         self.still = 0.0;
+        self.awake = 0.0;
     }
 
     pub fn resting(&self) -> bool {
@@ -153,13 +159,15 @@ impl World {
     }
 
     fn step(&mut self) {
+        self.awake += STEP;
+        self.plan_slides();
         for body in self.bodies.iter_mut().filter(|body| body.present) {
             if let Some((x, y)) = body.hold {
                 body.vx = (x - body.x) / STEP * 0.15;
                 body.vy = (y - body.y) / STEP * 0.15;
             } else {
                 body.vy += GRAVITY * STEP;
-                body.vx += body.tipping() * TIP * STEP;
+                body.vx += body.slide * STEP;
             }
             let speed = body.vx.hypot(body.vy);
             if speed > TOP_SPEED {
@@ -189,13 +197,29 @@ impl World {
         }
     }
 
+    fn plan_slides(&mut self) {
+        for body in &mut self.bodies {
+            body.slide = if self.awake < TIPS_FOR { body.tipping() * TIP } else { 0.0 };
+        }
+        for index in 0..self.stacked.len() {
+            let (upper, lower) = self.stacked[index];
+            let slide = self.bodies[upper].slide;
+            let blocked = self.bodies[upper].vx * slide.signum() < STILL;
+            let below = &mut self.bodies[lower];
+            if slide != 0.0 && blocked && below.slide == 0.0 && below.hold.is_none() {
+                below.slide = -slide.signum() * SHOVE;
+            }
+        }
+    }
+
     fn contacts(&mut self) -> Vec<Contact> {
         let area = self.area;
         let mut contacts = Vec::new();
-        let tips: Vec<bool> = self.bodies.iter().map(|body| body.tipping() != 0.0).collect();
+        let tips: Vec<bool> = self.bodies.iter().map(|body| body.slide != 0.0).collect();
         for body in &mut self.bodies {
             body.support = None;
         }
+        self.stacked.clear();
         let mut touch = |bodies: &[Body], a: usize, b: Option<usize>, sideways: bool, away: f32| {
             let speed = |body: &Body| if sideways { body.vx } else { body.vy };
             let closing = (speed(&bodies[a]) - b.map_or(0.0, |b| speed(&bodies[b]))) * away;
@@ -241,7 +265,9 @@ impl World {
                     let one_above = one.y + one.h / 2.0 < two.y + two.h / 2.0;
                     touch(&self.bodies, a, Some(b), false, if one_above { -1.0 } else { 1.0 });
                     let (left, right) = (one.x.max(two.x), (one.x + one.w).min(two.x + two.w));
-                    let above = &mut self.bodies[if one_above { a } else { b }];
+                    let (upper, lower) = if one_above { (a, b) } else { (b, a) };
+                    self.stacked.push((upper, lower));
+                    let above = &mut self.bodies[upper];
                     let (far_left, far_right) = above.support.unwrap_or((left, right));
                     above.support = Some((far_left.min(left), far_right.max(right)));
                 }
@@ -341,6 +367,34 @@ mod tests {
         for _ in 0..(seconds * 60.0) as usize {
             world.advance(1.0 / 60.0);
         }
+    }
+
+    #[test]
+    fn piles_look_like_something_that_could_stand() {
+        let mut seed = 7u32;
+        let mut random = |low: f32, high: f32| {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            low + (seed >> 8) as f32 / 16_777_216.0 * (high - low)
+        };
+        let (mut piles, mut hanging) = (0, 0);
+        for count in [3, 5, 7, 10] {
+            for _ in 0..60 {
+                let mut world = World::new(SCREEN);
+                let size = (1000.0 / count as f32).sqrt() * 32.0;
+                for _ in 0..count {
+                    let (w, h) = (size * random(0.6, 1.4), size * random(0.4, 1.0));
+                    let mut body = Body::new(random(0.0, 1920.0 - w), random(0.0, 1040.0 - h), w, h);
+                    (body.vx, body.vy) = (random(-450.0, 450.0), random(-800.0, -250.0));
+                    world.add(body);
+                }
+                run(&mut world, 14.0);
+                check_pile(&world);
+                assert!(world.resting(), "{:?}", world.bodies);
+                piles += 1;
+                hanging += world.bodies.iter().any(|body| body.tipping() != 0.0) as usize;
+            }
+        }
+        assert!(hanging * 7 < piles, "{hanging} of {piles} piles have a window hanging in the air");
     }
 
     fn check_pile(world: &World) {

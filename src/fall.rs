@@ -19,7 +19,7 @@ struct Piece {
 pub struct Fall {
     pieces: Vec<Piece>,
     worlds: Vec<World>,
-    hand: Hand,
+    hand: Option<Hand>,
     held: Option<(usize, (f32, f32))>,
     focused: isize,
     last: Instant,
@@ -51,7 +51,7 @@ impl Fall {
             let from = (seen.left as f32, seen.top as f32);
             pieces.push(Piece { window, from, world, body, sent: (i32::MIN, i32::MIN), sent_at: Instant::now() });
         }
-        let hand = Hand::over(pieces.iter().map(|piece| piece.window).collect());
+        let hand = Some(Hand::over(pieces.iter().map(|piece| piece.window).collect()));
         Some(Self { pieces, worlds, hand, held: None, focused, last: Instant::now(), age: 0.0 })
     }
 
@@ -74,7 +74,7 @@ impl Fall {
     }
 
     fn follow_hand(&mut self) {
-        let grip = self.hand.grip();
+        let grip = self.hand.as_ref().and_then(Hand::grip);
         let gripped = grip.and_then(|grip| self.pieces.iter().position(|piece| piece.window == grip.window));
         if let Some((old, _)) = self.held
             && gripped != Some(old)
@@ -142,6 +142,7 @@ impl Fall {
 
 impl Drop for Fall {
     fn drop(&mut self) {
+        self.hand = None;
         desktop::put_everything_back();
         desktop::focus(self.focused);
     }
@@ -233,6 +234,10 @@ mod tests {
         for seconds in [1.5, 0.0, 0.05, 0.3, 0.1] {
             let mut fall = Fall::start(ours).unwrap();
             play(&mut fall, seconds);
+            if seconds > 1.0 && std::env::var_os("WINEPREFIX").is_none() {
+                let loose = desktop::find_windows(ours);
+                assert!(loose.iter().all(|place| !place.maximized), "a maximized window never fell: {loose:?}");
+            }
             drop(fall);
         }
         std::thread::sleep(Duration::from_millis(500));

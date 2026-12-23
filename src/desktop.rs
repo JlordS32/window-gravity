@@ -357,8 +357,7 @@ fn is_topmost(window: isize) -> bool {
 }
 
 fn stack(places: &[Place]) {
-    let wanted: Vec<isize> =
-        places.iter().map(|place| place.window).filter(|&window| is_there(window) && !is_frozen(window)).collect();
+    let wanted: Vec<isize> = places.iter().map(|place| place.window).filter(|&window| is_there(window)).collect();
     let mut calm = 0;
     for _ in 0..30 {
         let now: Vec<isize> = every_window().into_iter().filter(|window| wanted.contains(window)).collect();
@@ -370,7 +369,7 @@ fn stack(places: &[Place]) {
             let mut above = HWND_TOP;
             for &window in &wanted {
                 let same_band = above == HWND_TOP || is_topmost(above as isize) == is_topmost(window);
-                let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+                let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS;
                 unsafe { SetWindowPos(window as HWND, if same_band { above } else { HWND_TOP }, 0, 0, 0, 0, flags) };
                 above = window as HWND;
             }

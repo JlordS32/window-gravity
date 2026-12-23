@@ -5,10 +5,10 @@ Press a hotkey and your real open windows fall, bounce and pile up. Throw them a
 ![Windows in a pile](docs/pictures/pile.png)
 
 1. Download `window-gravity-windows.zip` from [Releases](https://github.com/JlordS32/window-gravity/releases/latest) and unzip it.
-2. Open `window-gravity.exe`. The app isn't signed, so Windows may show "Windows protected your PC". Choose **More info**, then **Run anyway**.
-3. Press **Ctrl+Alt+G** to drop your windows.
+2. Open `window-gravity.exe`. The app isn't signed, so Windows may show "Windows protected your PC". Choose **More info**, then **Run anyway**. PCs with Smart App Control turned on block unsigned apps, with no way to allow just one.
+3. Press **Win+Shift+G** to drop your windows.
 4. Grab any window, anywhere on it, and throw it.
-5. Press **Ctrl+Alt+G** or **Esc** to put everything back.
+5. Press **Win+Shift+G** or **Esc** to put everything back.
 
 Its icon is next to the clock, possibly behind the **^** arrow. Click it to quit.
 

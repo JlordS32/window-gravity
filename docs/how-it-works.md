@@ -30,9 +30,14 @@ The code has no comments. What it can't say for itself is here.
 - A window that closed to the tray gets its place back without being shown. A minimized one stays minimized.
 - A snapped window goes back to the same place and size, but Windows no longer treats it as snapped.
 
+## The hotkey
+
+- It is Win+Shift+G because Ctrl+Alt is the same as AltGr, which several European keyboards need for typing.
+- Esc only ever puts things back. Hotkeys pressed while windows are on their way back are ignored, so pressing Esc twice can't drop them again.
+
 ## Physics
 
-- Real windows can't turn. One whose middle hangs past the edge it rests on slides off instead of tipping, which keeps piles from looking like shelves.
+- Real windows can't turn. One whose middle hangs past the edge it rests on slides off instead of tipping, which keeps piles from looking like shelves. If something blocks its way, it shoves the window below it out from under it. After 8 seconds the sliding stops, so a pile always comes to rest. A window that is truly jammed between others stays wedged.
 - Windows shrink until together they cover half of the screen, otherwise there is no room for a pile. Some apps refuse to get that small. Once windows cover 70% of a screen, the next ones go to a new layer. Layers fall together but don't touch each other, so a pile never becomes a tower above the screen.
 - For the first quarter of a second windows fly from where they were to the nearest free spot in their layer. The space above the screen counts as free, unless another monitor is there. Each one starts with a small kick so the drop isn't stiff.
 - Each step is 1/240 of a second. When nothing moves for 0.4 seconds the physics sleeps until you grab something.
