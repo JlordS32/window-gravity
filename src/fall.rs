@@ -178,9 +178,14 @@ mod tests {
 
     impl Apps {
         fn open(kinds: &[&[&str]]) -> Self {
-            let folder = std::env::current_exe().unwrap().parent().unwrap().with_file_name("examples");
+            let this = std::env::current_exe().unwrap();
+            let demo = this
+                .ancestors()
+                .map(|folder| folder.join("examples").join("demo-windows.exe"))
+                .find(|demo| demo.is_file())
+                .expect("run cargo build --examples first");
             let open = |(index, kind): (usize, &&[&str])| {
-                let mut app = Command::new(folder.join("demo-windows.exe"));
+                let mut app = Command::new(&demo);
                 let app = app.arg(index.to_string()).args(*kind).spawn().unwrap();
                 let start = Instant::now();
                 while desktop::find_windows(|process| process == app.id()).is_empty() {

@@ -9,6 +9,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - run: cargo build --release --locked --examples
       - run: cargo test --release --locked
       - run: cargo build --release --locked
       - name: Check that the tag matches the version
