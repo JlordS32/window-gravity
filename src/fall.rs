@@ -165,6 +165,7 @@ fn body(rect: Rect) -> Body {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::desktop::Place;
     use std::process::{Child, Command};
     use std::ptr::{null, null_mut};
     use std::sync::Mutex;
@@ -235,7 +236,10 @@ mod tests {
             drop(fall);
         }
         std::thread::sleep(Duration::from_millis(500));
-        assert_eq!(desktop::find_windows(ours), before);
+        let after = desktop::find_windows(ours);
+        let order = |places: &[Place]| places.iter().map(|place| place.window).collect::<Vec<_>>();
+        assert_eq!(order(&after), order(&before));
+        assert_eq!(after, before);
     }
 
     #[test]

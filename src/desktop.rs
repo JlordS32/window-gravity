@@ -352,20 +352,27 @@ pub fn put_everything_back() {
     *put_back_at() = Some(Instant::now());
 }
 
+fn is_topmost(window: isize) -> bool {
+    unsafe { GetWindowLongW(window as HWND, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST != 0 }
+}
+
 fn stack(places: &[Place]) {
     let wanted: Vec<isize> =
         places.iter().map(|place| place.window).filter(|&window| is_there(window) && !is_frozen(window)).collect();
     let mut calm = 0;
-    for _ in 0..12 {
+    for _ in 0..30 {
         let now: Vec<isize> = every_window().into_iter().filter(|window| wanted.contains(window)).collect();
         calm = if now == wanted { calm + 1 } else { 0 };
         if calm == 3 {
             return;
         }
         if calm == 0 {
-            for &window in wanted.iter().rev() {
+            let mut above = HWND_TOP;
+            for &window in &wanted {
+                let same_band = above == HWND_TOP || is_topmost(above as isize) == is_topmost(window);
                 let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
-                unsafe { SetWindowPos(window as HWND, HWND_TOP, 0, 0, 0, 0, flags) };
+                unsafe { SetWindowPos(window as HWND, if same_band { above } else { HWND_TOP }, 0, 0, 0, 0, flags) };
+                above = window as HWND;
             }
         }
         std::thread::sleep(Duration::from_millis(20));
