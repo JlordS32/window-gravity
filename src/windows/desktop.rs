@@ -42,6 +42,12 @@ pub fn process_of(window: isize) -> u32 {
     process
 }
 
+pub fn owner_of(window: isize) -> u32 {
+    let store_app = wide("Windows.UI.Core.CoreWindow");
+    let inside = unsafe { FindWindowExW(window as HWND, null_mut(), store_app.as_ptr(), null()) };
+    process_of(if inside.is_null() { window } else { inside as isize })
+}
+
 pub fn app_name(process: u32) -> Option<String> {
     let mut path = [0u16; 1024];
     let mut length = path.len() as u32;
@@ -151,7 +157,7 @@ pub fn find_windows(wanted: &dyn Fn(u32) -> bool) -> Vec<Place> {
     let screens = screens();
     every_window()
         .into_iter()
-        .filter(|&window| can_fall(window, &screens) && wanted(process_of(window)))
+        .filter(|&window| can_fall(window, &screens) && wanted(owner_of(window)))
         .filter_map(place_of)
         .collect()
 }

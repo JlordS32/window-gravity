@@ -20,13 +20,13 @@ pub fn run(orders: Receiver<Order>, ui: Ui) {
         let order = if fall.is_some() { orders.try_recv().ok() } else { orders.recv().ok().or(Some(Order::Quit)) };
         match (order, &mut fall) {
             (Some(Order::Quit), _) => break,
-            (Some(Order::Switch), None) => {
-                fall = Fall::start(Box::new(system::is_wanted));
-                match fall {
-                    Some(_) => ui.loosened(true),
-                    None => ui.tell("Nothing to drop", "There are no open windows that can fall."),
+            (Some(Order::Switch), None) => match Fall::start(Box::new(system::is_wanted)) {
+                Ok(started) => {
+                    fall = Some(started);
+                    ui.loosened(true);
                 }
-            }
+                Err(reason) => ui.tell("Nothing dropped", reason),
+            },
             (Some(Order::Switch | Order::PutBack), Some(loose)) => {
                 loose.fly_home();
                 fall = None;
@@ -51,5 +51,5 @@ pub fn run(orders: Receiver<Order>, ui: Ui) {
         }
     }
     drop(fall);
-    crate::home::forget();
+    crate::home::forget_old_places();
 }

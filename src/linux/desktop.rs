@@ -28,6 +28,7 @@ x11rb::atom_manager! {
         _NET_WM_WINDOW_TYPE_DESKTOP,
         _NET_WM_WINDOW_TYPE_DOCK,
         _NET_WORKAREA,
+        _WINDOW_GRAVITY_IS_RUNNING,
         WM_NORMAL_HINTS,
     }
 }
@@ -215,8 +216,11 @@ fn maximize(window: isize, on: bool) {
 }
 
 fn move_to(window: isize, to: Rect, parts: u32) -> bool {
+    let shape = x().connection.get_geometry(window as Window).ok().and_then(|cookie| cookie.reply().ok());
+    let border = shape.map_or(0, |shape| shape.border_width as i32);
+    let (left, top) = (to.left - border, to.top - border);
     let flags = STATIC_GRAVITY | parts << 8 | FROM_A_PAGER << 12;
-    let data = [flags, to.left as u32, to.top as u32, to.width() as u32, to.height() as u32];
+    let data = [flags, left as u32, top as u32, to.width() as u32, to.height() as u32];
     ask(window as Window, x().atoms._NET_MOVERESIZE_WINDOW, data)
 }
 

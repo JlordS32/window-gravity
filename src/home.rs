@@ -147,7 +147,10 @@ fn notes() -> Option<PathBuf> {
 
 pub fn remember(places: &[Place]) -> bool {
     let text: String = places.iter().map(Place::line).collect();
-    notes().is_some_and(|notes| std::fs::write(notes, text).is_ok())
+    notes().is_some_and(|notes| {
+        let draft = notes.with_extension("new");
+        std::fs::write(&draft, text).is_ok() && std::fs::rename(draft, notes).is_ok()
+    })
 }
 
 fn remembered() -> Vec<Place> {
@@ -155,19 +158,29 @@ fn remembered() -> Vec<Place> {
     text.lines().filter_map(Place::parse).filter(|place| system::process_of(place.window) == place.process).collect()
 }
 
-pub fn forget() {
+fn forget() {
     if let Some(notes) = notes() {
         _ = std::fs::remove_file(notes);
     }
 }
 
+pub fn forget_old_places() {
+    if !just_put_back() {
+        forget();
+    }
+}
+
 pub fn put_everything_back() {
     let places = remembered();
-    if places.is_empty() {
-        return;
+    if !places.is_empty() {
+        put_back(&places);
     }
+}
+
+pub fn put_back(places: &[Place]) {
     let start = Instant::now();
-    let mut away = places.clone();
+    let mut away = places.to_vec();
+    away.retain(|place| system::process_of(place.window) == place.process);
     while !away.is_empty() && start.elapsed() < BACK_WITHIN {
         away.iter().for_each(system::send_home);
         let tried = Instant::now();
@@ -176,7 +189,7 @@ pub fn put_everything_back() {
             away.retain(|place| !place.is_back());
         }
     }
-    stack(&places);
+    stack(places);
     if away.is_empty() {
         forget();
     } else {
@@ -207,9 +220,12 @@ fn put_back_at() -> MutexGuard<'static, Option<Instant>> {
     AT.lock().unwrap_or_else(|broken| broken.into_inner())
 }
 
+fn just_put_back() -> bool {
+    put_back_at().is_some_and(|at| at.elapsed() < LATE_FOR)
+}
+
 pub fn true_places(places: Vec<Place>) -> Vec<Place> {
-    let recent = put_back_at().is_some_and(|at| at.elapsed() < LATE_FOR);
-    let late = if recent { remembered() } else { Vec::new() };
+    let late = if just_put_back() { remembered() } else { Vec::new() };
     let of = |place: Place| late.iter().find(|late| late.window == place.window).cloned().unwrap_or(place);
     places.into_iter().map(of).collect()
 }

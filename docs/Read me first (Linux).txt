@@ -1,0 +1,10 @@
+Window Gravity
+
+1. Run ./window-gravity in a terminal. It needs an X11 session.
+2. Press Super+Shift+G to drop your windows (Super is the Windows key). Grab one and throw it.
+3. Press Super+Shift+G again, or Esc, to put everything back.
+
+Right-click for an explosion, hold the middle button for a black hole, Space shakes, arrow keys tilt.
+Press Ctrl+C in the terminal to quit. Settings are in ~/.config/window-gravity/settings.txt.
+
+https://github.com/JlordS32/window-gravity

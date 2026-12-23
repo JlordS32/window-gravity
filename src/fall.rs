@@ -31,7 +31,7 @@ pub struct Fall {
     held: Option<(usize, (f32, f32))>,
     speaker: Option<Speaker>,
     mixer: Mixer,
-    effect: Effect,
+    effect: Option<Effect>,
     blast: Option<(Instant, (i32, i32))>,
     black_hole: Option<Instant>,
     focused: isize,
@@ -42,10 +42,13 @@ pub struct Fall {
 }
 
 impl Fall {
-    pub fn start(wanted: Wanted) -> Option<Self> {
+    pub fn start(wanted: Wanted) -> Result<Self, &'static str> {
         let places = home::true_places(system::find_windows(&wanted));
-        if places.is_empty() || !home::remember(&places) {
-            return None;
+        if places.is_empty() {
+            return Err("There are no open windows that can fall.");
+        }
+        if !home::remember(&places) {
+            return Err("Window Gravity can't write down where your windows are, so it left them alone.");
         }
         let sizes = home::loose_sizes(&places);
         let mut loose: Vec<(isize, Rect)> = Vec::new();
@@ -68,7 +71,7 @@ impl Fall {
             held: None,
             speaker: None,
             mixer: Mixer::default(),
-            effect: Effect::new(),
+            effect: Some(Effect::new()),
             blast: None,
             black_hole: None,
             focused: system::focused(),
@@ -83,7 +86,7 @@ impl Fall {
                 fall.add(window, seen, seen);
             }
         }
-        Some(fall)
+        Ok(fall)
     }
 
     fn add(&mut self, window: isize, from: Rect, size: Rect) {
@@ -222,15 +225,16 @@ impl Fall {
     }
 
     fn show_effects(&mut self) {
+        let Some(effect) = &mut self.effect else { return };
         let hole = self.world.black_hole.map(|(x, y)| (x as i32, y as i32));
         self.black_hole = hole.map(|_| self.black_hole.unwrap_or_else(Instant::now));
         if self.blast.is_some_and(|(at, _)| at.elapsed().as_secs_f32() > BLAST_LASTS) {
             self.blast = None;
         }
         match (self.blast, hole, self.black_hole) {
-            (Some((at, place)), _, _) => self.effect.show(Kind::Blast, at.elapsed().as_secs_f32(), place),
-            (_, Some(place), Some(at)) => self.effect.show(Kind::BlackHole, at.elapsed().as_secs_f32(), place),
-            _ => self.effect.hide(),
+            (Some((at, place)), _, _) => effect.show(Kind::Blast, at.elapsed().as_secs_f32(), place),
+            (_, Some(place), Some(at)) => effect.show(Kind::BlackHole, at.elapsed().as_secs_f32(), place),
+            _ => effect.hide(),
         }
     }
 
@@ -245,7 +249,7 @@ impl Fall {
 
     pub fn fly_home(&mut self) {
         self.hand = None;
-        self.effect.hide();
+        self.effect = None;
         let start = Instant::now();
         let bodies = &self.world.bodies;
         let from: Vec<(f32, f32)> = bodies.iter().map(|body| (body.x, body.y)).collect();
@@ -281,9 +285,11 @@ impl Piece {
 impl Drop for Fall {
     fn drop(&mut self) {
         self.hand = None;
-        self.effect.hide();
-        home::put_everything_back();
-        system::focus(self.focused);
+        self.effect = None;
+        home::put_back(&self.places);
+        if system::is_there(self.focused) {
+            system::focus(self.focused);
+        }
     }
 }
 
@@ -417,6 +423,21 @@ mod tests {
         fall.fly_home();
         drop(fall);
         assert_eq!(system::find_windows(&|process| second.ids().contains(&process)), before);
+    }
+
+    #[test]
+    #[cfg_attr(target_os = "linux", ignore = "needs a screen")]
+    fn windows_go_back_even_if_the_saved_file_is_gone() {
+        let _alone = ONE_AT_A_TIME.lock();
+        let apps = Apps::open(&[&[], &[]]);
+        let ids = apps.ids();
+        let ours = move |process| ids.contains(&process);
+        let before = system::find_windows(&ours);
+        let mut fall = Fall::start(Box::new(ours.clone())).unwrap();
+        play(&mut fall, 1.0);
+        std::fs::remove_file(system::notes_folder().unwrap().join("before.txt")).unwrap();
+        drop(fall);
+        assert_eq!(system::find_windows(&ours), before);
     }
 
     #[test]

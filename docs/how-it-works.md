@@ -30,6 +30,7 @@ This is the one thing that must never fail.
 - Moves are asynchronous, so the app checks that every window arrived and asks again every 300 ms, for 1.5 seconds at most.
 - A window only counts as back if its app answers a message too. A busy app looks like it is home simply because it hasn't done its first move yet.
 - A window that is still on its way after that keeps its line in `before.txt`. If you drop again within 10 seconds, that line counts as its place, not wherever it happens to be. So pressing the hotkey quickly can't lose a place.
+- The app puts windows back from what it remembers itself. The file is only for the next start after a crash or a kill.
 - Positions may be 2 pixels off, because old apps on scaled screens round their sizes.
 - The front-to-back order is set after all windows arrived, and checked until it holds. Slow apps would otherwise end up in front. Each window goes directly behind the one before it, because Windows doesn't always let a background app raise a window.
 - Window handles get reused, so a window only goes back if it still belongs to the same process.
@@ -46,10 +47,11 @@ This is the one thing that must never fail.
 - For the first quarter of a second windows fly from where they were to the nearest free spot in their layer. The space above the screen counts as free, unless another monitor is there. Each one starts with a small kick so the drop isn't stiff.
 - Monitors side by side are one space. A window can cross if it is above the other monitor's floor. Where floors differ, the lower monitor has a step. Monitors above or below each other are separate, or everything would end up on the lowest one.
 - The top is open only while gravity points down.
-- Each step is 1/240 of a second. When nothing moves for 0.4 seconds the physics sleeps until something happens. Sliding stops 8 seconds after the last touch, so a pile always comes to rest.
+- Each step is 1/240 of a second. When nothing moves for 0.4 seconds the physics sleeps until something happens. Sliding stops 8 seconds after the last touch, so a pile always comes to rest. A resting pile is checked less often, to save power.
 
 ## Keys and mouse
 
+- Only one copy runs at a time. A second one says so and leaves, before it touches anything.
 - The hotkey is Win+Shift+G because Ctrl+Alt is the same as AltGr, which several European keyboards need for typing.
 - Esc only ever puts things back. Orders that arrive while windows are on their way back are ignored, so pressing Esc twice can't drop them again.
 - Esc, Space and the arrow keys are only taken while windows are loose. With "Grab by the title bar only" on, only Esc is, so you can type.
@@ -73,7 +75,7 @@ This is the one thing that must never fail.
 
 ## Left alone on purpose
 
-Full-screen games and videos, minimized windows, windows on other virtual desktops, frozen apps, the taskbar and the desktop. Apps running as administrator can't be moved, because Windows doesn't allow it.
+Full-screen games and videos, minimized windows, windows parked off the screen, windows on other virtual desktops, frozen apps, the taskbar and the desktop. Apps running as administrator can't be moved, because Windows doesn't allow it.
 
 ## Tests
 

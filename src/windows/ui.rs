@@ -76,6 +76,7 @@ pub fn run() {
         std::process::exit(1);
     }));
     home::put_everything_back();
+    menu::renew_start_up();
 
     let (orders, waiting) = channel();
     _ = ORDERS.set(Mutex::new(orders));

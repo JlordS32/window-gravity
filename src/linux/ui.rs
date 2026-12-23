@@ -1,4 +1,4 @@
-use super::desktop::{connect, x};
+use super::desktop::{X, connect, x};
 use super::{hand, settings_folder};
 use crate::home;
 use crate::physics::Side;
@@ -99,6 +99,27 @@ fn use_hotkey() -> Option<Keycode> {
     grab(key, held).then_some(key)
 }
 
+fn is_the_only_one() -> Option<bool> {
+    let X { connection, root, atoms } = x();
+    let window = connection.generate_id().ok()?;
+    let looks = CreateWindowAux::new();
+    let kind = WindowClass::INPUT_ONLY;
+    connection.create_window(0, window, *root, -1, -1, 1, 1, 0, kind, 0, &looks).ok()?;
+    let running = atoms._WINDOW_GRAVITY_IS_RUNNING;
+    connection.grab_server().ok()?;
+    let free = connection.get_selection_owner(running).ok()?.reply().map(|reply| reply.owner == x11rb::NONE);
+    if free.as_ref().is_ok_and(|&free| free) {
+        connection.set_selection_owner(window, running, x11rb::CURRENT_TIME).ok()?;
+    }
+    connection.ungrab_server().ok()?;
+    connection.sync().ok()?;
+    free.ok()
+}
+
+fn is_repeat(press: &KeyPressEvent, released: Option<(Keycode, Timestamp)>) -> bool {
+    released.is_some_and(|(key, at)| key == press.detail && press.time.wrapping_sub(at) < 5)
+}
+
 pub fn run() {
     let settings = settings::get();
     let file = settings_folder().map(|folder| folder.join("settings.txt"));
@@ -115,6 +136,10 @@ pub fn run() {
     if connect().is_none() {
         eprintln!("Window Gravity needs an X11 session. Wayland doesn't let apps move each other's windows.");
         std::process::exit(1);
+    }
+    if is_the_only_one() == Some(false) {
+        tell("Window Gravity is already running", &format!("Press {} to drop your windows.", settings.hotkey));
+        return;
     }
     if std::env::var_os("WAYLAND_DISPLAY").is_some() {
         eprintln!("This is a Wayland session, so only apps that run through XWayland can fall.");
@@ -141,8 +166,14 @@ pub fn run() {
     _ = screen.connection.change_window_attributes(screen.root, &watch);
     _ = screen.connection.sync();
     std::thread::spawn(move || {
+        let mut released = None;
         while let Ok(event) = screen.connection.wait_for_event() {
             let order = match event {
+                Event::KeyRelease(release) => {
+                    released = Some((release.detail, release.time));
+                    None
+                }
+                Event::KeyPress(press) if is_repeat(&press, released) => None,
                 Event::KeyPress(press) if press.detail == hotkey => Some(Order::Switch),
                 Event::KeyPress(press) => {
                     let keys = KEYS.lock().unwrap_or_else(|broken| broken.into_inner());

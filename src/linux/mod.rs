@@ -28,5 +28,5 @@ pub fn settings_folder() -> Option<PathBuf> {
 }
 
 pub fn wait_for_frame(resting: bool) {
-    std::thread::sleep(Duration::from_millis(if resting { 12 } else { 7 }));
+    std::thread::sleep(Duration::from_millis(if resting { 30 } else { 7 }));
 }

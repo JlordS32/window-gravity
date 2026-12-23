@@ -1,4 +1,4 @@
-use super::desktop::{app_name, find_windows, wide};
+use super::desktop::{app_name, find_windows, owner_of, wide};
 use super::ui::{is_loose, order, say, settings_changed, tell, use_hotkey};
 use crate::play::Order;
 use crate::settings::{self, HOTKEYS, Planet};
@@ -81,7 +81,7 @@ pub fn open(window: HWND) {
     let apps = Menu::new();
     let mut names: Vec<String> = find_windows(&|process| process != std::process::id())
         .iter()
-        .filter_map(|place| app_name(place.process))
+        .filter_map(|place| app_name(owner_of(place.window)))
         .collect();
     names.extend(settings.never.iter().cloned());
     names.sort();
@@ -155,6 +155,12 @@ fn starts_with_windows() -> bool {
     unsafe {
         RegGetValueW(HKEY_CURRENT_USER, key.as_ptr(), name.as_ptr(), flags, nothing, nothing.cast(), nothing.cast())
             == 0
+    }
+}
+
+pub fn renew_start_up() {
+    if starts_with_windows() {
+        start_with_windows(true);
     }
 }
 

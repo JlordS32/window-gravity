@@ -13,7 +13,8 @@ jobs:
       - run: cargo build --release --locked
       - run: |
           mkdir window-gravity
-          cp target/release/window-gravity "docs/Read me first.txt" LICENSE window-gravity
+          cp target/release/window-gravity LICENSE window-gravity
+          cp "docs/Read me first (Linux).txt" "window-gravity/Read me first.txt"
           tar czf window-gravity-linux.tar.gz window-gravity
       - uses: actions/upload-artifact@v4
         with:

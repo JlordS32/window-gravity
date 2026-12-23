@@ -94,3 +94,24 @@ impl Drop for Effect {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::system::wait_for_frame;
+
+    #[test]
+    fn the_overlay_answers_other_apps_while_windows_fall() {
+        let effect = Effect::new();
+        let window = effect.window as isize;
+        assert_ne!(window, 0);
+        let asking = std::thread::spawn(move || {
+            let mut answer = 0;
+            unsafe { SendMessageTimeoutW(window as HWND, WM_NULL, 0, 0, SMTO_NORMAL, 2000, &mut answer) }
+        });
+        while !asking.is_finished() {
+            wait_for_frame(true);
+        }
+        assert_ne!(asking.join().unwrap(), 0);
+    }
+}
