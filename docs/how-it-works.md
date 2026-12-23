@@ -71,6 +71,7 @@ This is the one thing that must never fail.
 - X11 can't say what size a maximized window had before. It goes back to maximized, but un-maximizing it later gives a size the app chose.
 - Explosions and black holes are only drawn if a compositor runs. They work either way.
 - Sound goes through `pacat` or `aplay`, whichever is there.
+- Window managers place old apps with an X11 border, such as xterm, 1 pixel off. The app sees that and asks again with the difference taken off.
 - There is no icon or menu. Settings are in `~/.config/window-gravity/settings.txt`, read at the start.
 
 ## Left alone on purpose

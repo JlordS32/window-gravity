@@ -54,12 +54,12 @@ Start-Sleep 2
 Start-Process target\release\window-gravity.exe
 Start-Sleep 2
 Picture "1-before"
-function Move([int]$x, [int]$y) {
+function PointAt([int]$x, [int]$y) {
     [Input]::mouse_event(0x8001, [int]($x * 65536 / $screen.Width) + 1, [int]($y * 65536 / $screen.Height) + 1, 0, [UIntPtr]::Zero)
 }
 
 function Button([int]$x, [int]$y, [uint32]$flags) {
-    Move $x $y
+    PointAt $x $y
     Start-Sleep -Milliseconds 100
     [Input]::mouse_event($flags, 0, 0, 0, [UIntPtr]::Zero)
 }
@@ -90,7 +90,7 @@ Picture "6-tilted"
 Press 0x28
 Start-Sleep 4
 Button 300 950 0x0002
-foreach ($step in 1..10) { Move (300 + $step * 70) (950 - $step * 55); Start-Sleep -Milliseconds 30 }
+foreach ($step in 1..10) { PointAt (300 + $step * 70) (950 - $step * 55); Start-Sleep -Milliseconds 30 }
 [Input]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
 Start-Sleep -Milliseconds 200
 Picture "7-throw"

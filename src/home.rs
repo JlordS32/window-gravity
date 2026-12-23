@@ -43,6 +43,11 @@ impl Rect {
             && close(self.bottom, other.bottom)
     }
 
+    #[cfg(target_os = "linux")]
+    pub fn moved_by(&self, x: i32, y: i32) -> Rect {
+        Rect { left: self.left + x, top: self.top + y, right: self.right + x, bottom: self.bottom + y }
+    }
+
     pub fn moved_into(&self, area: Rect) -> Rect {
         let left = self.left.min(area.right - self.width()).max(area.left);
         let top = self.top.min(area.bottom - self.height()).max(area.top);

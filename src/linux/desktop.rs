@@ -216,11 +216,8 @@ fn maximize(window: isize, on: bool) {
 }
 
 fn move_to(window: isize, to: Rect, parts: u32) -> bool {
-    let shape = x().connection.get_geometry(window as Window).ok().and_then(|cookie| cookie.reply().ok());
-    let border = shape.map_or(0, |shape| shape.border_width as i32);
-    let (left, top) = (to.left - border, to.top - border);
     let flags = STATIC_GRAVITY | parts << 8 | FROM_A_PAGER << 12;
-    let data = [flags, left as u32, top as u32, to.width() as u32, to.height() as u32];
+    let data = [flags, to.left as u32, to.top as u32, to.width() as u32, to.height() as u32];
     ask(window as Window, x().atoms._NET_MOVERESIZE_WINDOW, data)
 }
 
@@ -241,7 +238,10 @@ pub fn send_home(place: &Place) {
         move_to(place.window, own.map_or(place.normal, |&(_, work)| place.normal.moved_into(work)), 0b1111);
         maximize(place.window, true);
     } else {
-        move_to(place.window, place.home(), 0b1111);
+        let home = place.home();
+        let missed = rect_of(place.window).filter(|now| now.is_near(&home));
+        let (x, y) = missed.map_or((0, 0), |now| (now.left - home.left, now.top - home.top));
+        move_to(place.window, home.moved_by(-x, -y), 0b1111);
     }
 }
 
@@ -250,7 +250,8 @@ pub fn is_home(place: &Place) -> bool {
     if place.maximized {
         is_maximized(place.window) && screens().iter().any(|(whole, _)| whole.contains(rect.middle()))
     } else {
-        !is_maximized(place.window) && rect.is_near(&place.home())
+        let home = place.home();
+        !is_maximized(place.window) && rect.is_near(&home) && (rect.left, rect.top) == (home.left, home.top)
     }
 }
 
