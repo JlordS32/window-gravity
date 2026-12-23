@@ -27,6 +27,11 @@ function Picture($name) {
     $picture.Save("$out\$name.png")
 }
 
+Set-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced HideIcons 1
+Stop-Process -Name explorer -Force
+Start-Sleep 5
+$dialog = New-Object -ComObject WScript.Shell
+if ($dialog.AppActivate("System Properties")) { $dialog.SendKeys("{ENTER}") }
 (New-Object -ComObject Shell.Application).MinimizeAll()
 Start-Sleep 1
 Start-Process target\release\examples\demo-windows.exe

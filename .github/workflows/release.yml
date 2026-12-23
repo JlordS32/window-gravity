@@ -1,0 +1,24 @@
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --release --locked
+      - run: cargo build --release --locked
+      - name: Check that the tag matches the version
+        run: |
+          $version = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages[0].version
+          if ("v$version" -ne "${{ github.ref_name }}") { throw "The tag is ${{ github.ref_name }} but Cargo.toml says $version" }
+      - name: Pack and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          Compress-Archive target/release/window-gravity.exe, README.md, LICENSE window-gravity-windows.zip
+          (Get-FileHash window-gravity-windows.zip).Hash.ToLower() + "  window-gravity-windows.zip" | Set-Content SHA256SUMS.txt
+          gh release create "${{ github.ref_name }}" window-gravity-windows.zip SHA256SUMS.txt --title "Window Gravity ${{ github.ref_name }}" --notes-file docs/release-notes.md

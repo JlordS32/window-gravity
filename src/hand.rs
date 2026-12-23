@@ -27,6 +27,7 @@ pub struct Grip {
     pub pressed_at: (i32, i32),
     pub at: (i32, i32),
 }
+
 pub struct Hand {
     thread: Option<JoinHandle<()>>,
     id: u32,

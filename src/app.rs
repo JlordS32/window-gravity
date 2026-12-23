@@ -61,8 +61,10 @@ pub fn run() {
         }
     }
     drop(fall);
+    desktop::forget();
     show_icon(window, NIM_DELETE);
 }
+
 fn handle_messages(busy: bool) -> bool {
     let mut message = MSG::default();
     if !busy {
@@ -96,6 +98,7 @@ unsafe extern "system" fn on_message(window: HWND, message: u32, wparam: WPARAM,
     match message {
         WM_HOTKEY => SWITCH_ASKED.store(true, Relaxed),
         TRAY if matches!(lparam as u32, WM_LBUTTONUP | WM_RBUTTONUP) => open_menu(window),
+        WM_DISPLAYCHANGE if LOOSE.load(Relaxed) => SWITCH_ASKED.store(true, Relaxed),
         WM_ENDSESSION if wparam != 0 => desktop::put_everything_back(),
         WM_CLOSE => unsafe { PostQuitMessage(0) },
         _ if message == TASKBAR_RESTARTED.load(Relaxed) => show_icon(window, NIM_ADD),

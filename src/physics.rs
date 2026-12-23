@@ -9,6 +9,7 @@ const SLOP: f32 = 0.5;
 const PUSH_APART: f32 = 2500.0;
 const STILL: f32 = 12.0;
 const REST_AFTER: f32 = 0.4;
+const LAYER_FILL: f32 = 0.7;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Area {
@@ -28,12 +29,13 @@ pub struct Body {
     pub vy: f32,
     pub hold: Option<(f32, f32)>,
     pub present: bool,
+    layer: usize,
     support: Option<(f32, f32)>,
 }
 
 impl Body {
     pub fn new(x: f32, y: f32, w: f32, h: f32) -> Self {
-        Self { x, y, w, h, vx: 0.0, vy: 0.0, hold: None, present: true, support: None }
+        Self { x, y, w, h, vx: 0.0, vy: 0.0, hold: None, present: true, layer: 0, support: None }
     }
 
     fn lightness(&self) -> f32 {
@@ -46,6 +48,7 @@ impl Body {
             (self.y + self.h).min(other.y + other.h) - self.y.max(other.y),
         )
     }
+
     fn tipping(&self) -> f32 {
         let middle = self.x + self.w / 2.0;
         match self.support {
@@ -70,13 +73,14 @@ struct Contact {
 pub struct World {
     pub area: Area,
     pub bodies: Vec<Body>,
+    pub open_top: bool,
     spare: f32,
     still: f32,
 }
 
 impl World {
     pub fn new(area: Area) -> Self {
-        Self { area, bodies: Vec::new(), spare: 0.0, still: 0.0 }
+        Self { area, bodies: Vec::new(), open_top: true, spare: 0.0, still: 0.0 }
     }
 
     pub fn wake(&mut self) {
@@ -86,38 +90,56 @@ impl World {
     pub fn resting(&self) -> bool {
         self.still >= REST_AFTER
     }
+
     pub fn add(&mut self, mut body: Body) {
         let Area { left, top, right, bottom } = self.area;
         let last_x = (right - body.w).max(left);
         let last_y = bottom - body.h;
         body.x = body.x.clamp(left, last_x);
         body.y = body.y.min(last_y);
-        let (want_x, want_y) = (body.x, body.y);
-        let mut xs = vec![want_x, left, last_x];
-        let mut ys = vec![want_y, last_y];
-        for other in &self.bodies {
+        body.layer = self.bodies.iter().map(|other| other.layer).max().unwrap_or(0);
+        let room = (right - left) * (bottom - top) * LAYER_FILL;
+        let covered: f32 =
+            self.bodies.iter().filter(|other| other.layer == body.layer).map(|other| other.w * other.h).sum();
+        if covered > 0.0 && covered + body.w * body.h > room {
+            body.layer += 1;
+        }
+        let (x, y) = self.nearest_gap(&body).unwrap_or_else(|| {
+            body.layer += 1;
+            (body.x, body.y)
+        });
+        (body.x, body.y) = (x, y);
+        self.bodies.push(body);
+        self.wake();
+    }
+
+    fn nearest_gap(&self, body: &Body) -> Option<(f32, f32)> {
+        let Area { left, top, right, bottom } = self.area;
+        let last_x = (right - body.w).max(left);
+        let last_y = bottom - body.h;
+        let neighbours: Vec<&Body> = self.bodies.iter().filter(|other| other.layer == body.layer).collect();
+        let mut xs = vec![body.x, left, last_x];
+        let mut ys = vec![body.y, last_y];
+        for other in &neighbours {
             xs.extend([other.x - body.w - 1.0, other.x + other.w + 1.0]);
             ys.extend([other.y - body.h - 1.0, other.y + other.h + 1.0]);
         }
-        let highest = self.bodies.iter().map(|other| other.y).fold(top, f32::min);
-        ys.push(highest - body.h - 1.0);
-        let mut nearest = f32::MAX;
+        let highest = if self.open_top { f32::MIN } else { top.min(last_y) };
+        let mut nearest: Option<(f32, (f32, f32))> = None;
         for &x in xs.iter().filter(|&&x| x >= left && x <= last_x) {
-            for &y in ys.iter().filter(|&&y| y <= last_y) {
+            for &y in ys.iter().filter(|&&y| y >= highest && y <= last_y) {
                 let spot = Body::new(x, y, body.w, body.h);
-                let free = self.bodies.iter().all(|other| {
+                let free = neighbours.iter().all(|other| {
                     let (across, down) = spot.overlap(other);
                     across <= 0.0 || down <= 0.0
                 });
-                let distance = (x - want_x).hypot(y - want_y);
-                if free && distance < nearest {
-                    nearest = distance;
-                    (body.x, body.y) = (x, y);
+                let distance = (x - body.x).hypot(y - body.y);
+                if free && nearest.is_none_or(|(best, _)| distance < best) {
+                    nearest = Some((distance, (x, y)));
                 }
             }
         }
-        self.bodies.push(body);
-        self.wake();
+        nearest.map(|(_, spot)| spot)
     }
 
     pub fn advance(&mut self, seconds: f32) {
@@ -199,6 +221,9 @@ impl World {
             if body.x + body.w >= area.right {
                 touch(&self.bodies, a, None, true, -1.0);
             }
+            if !self.open_top && body.y <= area.top {
+                touch(&self.bodies, a, None, false, 1.0);
+            }
             if body.y + body.h >= area.bottom {
                 touch(&self.bodies, a, None, false, -1.0);
                 self.bodies[a].support = Some((f32::MIN, f32::MAX));
@@ -206,7 +231,7 @@ impl World {
             for b in a + 1..self.bodies.len() {
                 let (one, two) = (&self.bodies[a], &self.bodies[b]);
                 let (across, down) = one.overlap(two);
-                if !two.present || across <= 0.0 || down <= 0.0 {
+                if !two.present || one.layer != two.layer || across <= 0.0 || down <= 0.0 {
                     continue;
                 }
                 if across < down {
@@ -247,6 +272,7 @@ impl World {
         contact.rubbed = (before - sliding / lightness).clamp(-grip, grip);
         self.kick(contact, contact.rubbed - before, !contact.sideways);
     }
+
     fn closing(&self, contact: &Contact) -> (f32, f32) {
         let one = &self.bodies[contact.a];
         let (vx, vy) = contact.b.map_or((0.0, 0.0), |b| (self.bodies[b].vx, self.bodies[b].vy));
@@ -268,7 +294,8 @@ impl World {
         for _ in 0..4 {
             for a in 0..self.bodies.len() {
                 for b in a + 1..self.bodies.len() {
-                    if self.bodies[a].present && self.bodies[b].present {
+                    let (one, two) = (&self.bodies[a], &self.bodies[b]);
+                    if one.present && two.present && one.layer == two.layer {
                         self.push_apart(a, b);
                     }
                 }
@@ -322,7 +349,7 @@ mod tests {
             assert!(body.y + body.h <= 1040.1, "through the floor: {body:?}");
             for other in &world.bodies[index + 1..] {
                 let (across, down) = body.overlap(other);
-                assert!(across.min(down) < 3.0, "{body:?} is inside {other:?}");
+                assert!(body.layer != other.layer || across.min(down) < 3.0, "{body:?} is inside {other:?}");
             }
         }
     }
@@ -394,6 +421,32 @@ mod tests {
         run(&mut world, 1.0);
         world.bodies[0].hold = None;
         run(&mut world, 8.0);
+        check_pile(&world);
+    }
+
+    #[test]
+    fn windows_that_refuse_to_shrink_stay_on_the_screen() {
+        let mut world = World::new(SCREEN);
+        for index in 0..8 {
+            world.add(Body::new(100.0 + index as f32 * 30.0, 50.0, 800.0, 600.0));
+        }
+        run(&mut world, 12.0);
+        check_pile(&world);
+        assert!(world.bodies.iter().all(|body| body.y > -300.0), "{:?}", world.bodies);
+    }
+
+    #[test]
+    fn windows_stay_below_a_monitor_that_sits_on_top() {
+        let mut world = World::new(SCREEN);
+        world.open_top = false;
+        for _ in 0..8 {
+            world.add(Body::new(600.0, 100.0, 500.0, 350.0));
+        }
+        world.bodies[0].vy = -4000.0;
+        for _ in 0..600 {
+            world.advance(1.0 / 60.0);
+            assert!(world.bodies.iter().all(|body| body.y > -60.0), "{:?}", world.bodies);
+        }
         check_pile(&world);
     }
 }

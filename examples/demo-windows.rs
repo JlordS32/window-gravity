@@ -121,6 +121,7 @@ mod demo {
             match message {
                 WM_PAINT => paint(window, &PAGES[GetWindowLongPtrW(window, GWLP_USERDATA) as usize]),
                 WM_ERASEBKGND => return 1,
+                WM_MOVE if asked_for("slow") => std::thread::sleep(std::time::Duration::from_millis(120)),
                 WM_CLOSE => PostQuitMessage(0),
                 _ => return DefWindowProcW(window, message, wparam, lparam),
             }
@@ -128,7 +129,12 @@ mod demo {
         0
     }
 
+    fn asked_for(word: &str) -> bool {
+        std::env::args().any(|given| given == word)
+    }
+
     pub fn run() {
+        let only: Option<usize> = std::env::args().nth(1).and_then(|given| given.parse().ok());
         unsafe {
             let instance = GetModuleHandleW(null());
             let name = wide("WindowGravityDemo");
@@ -141,7 +147,7 @@ mod demo {
                 ..Default::default()
             });
             let (width, height) = (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
-            for (index, page) in PAGES.iter().enumerate() {
+            for (index, page) in PAGES.iter().enumerate().filter(|(index, _)| only.is_none_or(|only| only == *index)) {
                 let (left, top, across, down) = page.place;
                 let window = CreateWindowExW(
                     0,
@@ -158,7 +164,7 @@ mod demo {
                     null(),
                 );
                 SetWindowLongPtrW(window, GWLP_USERDATA, index as isize);
-                ShowWindow(window, SW_SHOWNOACTIVATE);
+                ShowWindow(window, if asked_for("maximized") { SW_MAXIMIZE } else { SW_SHOWNOACTIVATE });
             }
             let mut message = MSG::default();
             while GetMessageW(&mut message, null_mut(), 0, 0) > 0 {
