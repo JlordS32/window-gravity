@@ -171,7 +171,10 @@ fn can_fall(window: isize, screens: &[(Rect, Rect)]) -> bool {
     let bare = style_of(window) & WS_CAPTION != WS_CAPTION;
     rect_of(window).is_some_and(|rect| {
         let full_screen = bare && screens.iter().any(|(whole, _)| *whole == rect);
-        rect.width() > 0 && rect.height() > 0 && !full_screen
+        let in_sight = screens.iter().any(|(whole, _)| {
+            rect.left < whole.right && rect.right > whole.left && rect.top < whole.bottom && rect.bottom > whole.top
+        });
+        rect.width() > 0 && rect.height() > 0 && in_sight && !full_screen
     })
 }
 

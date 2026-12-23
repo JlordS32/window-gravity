@@ -6,7 +6,6 @@ public static class Input {
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
     [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
     [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int x, int y, uint data, UIntPtr extra);
-    [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool SystemParametersInfo(uint action, uint value, string path, uint flags);
 }
 "@
@@ -46,8 +45,8 @@ $null = [Input]::SystemParametersInfo(0x0014, 0, $wallFile, 3)
 Set-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced HideIcons 1
 Stop-Process -Name explorer -Force
 Start-Sleep 5
-$dialog = New-Object -ComObject WScript.Shell
-if ($dialog.AppActivate("System Properties")) { $dialog.SendKeys("{ENTER}") }
+Get-Process | Where-Object MainWindowTitle | Select-Object ProcessName, MainWindowTitle
+Get-Process | Where-Object MainWindowTitle -in "System Properties", "Performance Options" | Stop-Process -Force
 (New-Object -ComObject Shell.Application).MinimizeAll()
 Start-Sleep 1
 Start-Process target\release\examples\demo-windows.exe
@@ -55,8 +54,12 @@ Start-Sleep 2
 Start-Process target\release\window-gravity.exe
 Start-Sleep 2
 Picture "1-before"
+function Move([int]$x, [int]$y) {
+    [Input]::mouse_event(0x8001, [int]($x * 65536 / $screen.Width) + 1, [int]($y * 65536 / $screen.Height) + 1, 0, [UIntPtr]::Zero)
+}
+
 function Button([int]$x, [int]$y, [uint32]$flags) {
-    $null = [Input]::SetCursorPos($x, $y)
+    Move $x $y
     Start-Sleep -Milliseconds 100
     [Input]::mouse_event($flags, 0, 0, 0, [UIntPtr]::Zero)
 }
@@ -87,7 +90,7 @@ Picture "6-tilted"
 Press 0x28
 Start-Sleep 4
 Button 300 950 0x0002
-foreach ($step in 1..10) { $null = [Input]::SetCursorPos(300 + $step * 70, 950 - $step * 55); Start-Sleep -Milliseconds 30 }
+foreach ($step in 1..10) { Move (300 + $step * 70) (950 - $step * 55); Start-Sleep -Milliseconds 30 }
 [Input]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
 Start-Sleep -Milliseconds 200
 Picture "7-throw"
