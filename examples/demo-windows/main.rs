@@ -19,62 +19,69 @@ const fn rgb(red: u32, green: u32, blue: u32) -> Colour {
     (red, green, blue)
 }
 
+const INK: Colour = rgb(23, 21, 43);
+const CREAM: Colour = rgb(255, 246, 229);
+const TOMATO: Colour = rgb(255, 90, 78);
+const SUN: Colour = rgb(255, 201, 60);
+const SKY: Colour = rgb(76, 201, 240);
+const VIOLET: Colour = rgb(123, 92, 255);
+
 static PAGES: [Page; 7] = [
     Page {
-        title: "Important spreadsheet",
-        lines: &["Bananas      12", "Regrets       3", "Deadlines    47", "Total       lots"],
-        paper: rgb(236, 250, 240),
-        ink: rgb(20, 83, 45),
-        accent: rgb(34, 160, 90),
-        place: (4, 5, 46, 52),
+        title: "budget_FINAL_v7.xlsx",
+        lines: &["Bananas      12", "Regrets       3", "Naps          0", "Total      lots"],
+        paper: CREAM,
+        ink: INK,
+        accent: TOMATO,
+        place: (2, 4, 31, 40),
     },
     Page {
-        title: "Notes",
+        title: "To do (urgent)",
         lines: &["1. Look busy", "2. Press Win+Shift+G", "3. Look less busy"],
-        paper: rgb(255, 246, 205),
-        ink: rgb(92, 64, 10),
-        accent: rgb(245, 180, 30),
-        place: (40, 10, 30, 42),
+        paper: SUN,
+        ink: INK,
+        accent: TOMATO,
+        place: (36, 7, 27, 36),
     },
     Page {
-        title: "Totally working code",
+        title: "totally_working.rs",
         lines: &["fn main() {", "    loop {", "        coffee();", "    }", "}"],
-        paper: rgb(24, 28, 46),
-        ink: rgb(150, 220, 255),
-        accent: rgb(110, 90, 250),
-        place: (22, 26, 44, 50),
+        paper: INK,
+        ink: CREAM,
+        accent: VIOLET,
+        place: (2, 50, 28, 43),
     },
     Page {
-        title: "Music",
+        title: "Songs to fall to",
         lines: &["Free Fallin'", "Under Pressure", "Jump Around"],
-        paper: rgb(52, 20, 60),
-        ink: rgb(255, 200, 240),
-        accent: rgb(255, 80, 160),
-        place: (62, 6, 30, 36),
+        paper: VIOLET,
+        ink: CREAM,
+        accent: SUN,
+        place: (67, 3, 30, 38),
     },
     Page {
-        title: "Chat",
+        title: "Group chat",
         lines: &["did your screen just", "fall over?", "yes", "nice"],
-        paper: rgb(228, 240, 255),
-        ink: rgb(20, 50, 110),
-        accent: rgb(60, 130, 250),
-        place: (60, 34, 32, 46),
+        paper: SKY,
+        ink: INK,
+        accent: SUN,
+        place: (75, 49, 23, 45),
     },
     Page {
-        title: "Meeting in 5 minutes",
+        title: "Meeting in 1 minute",
         lines: &["Join now", "Pretend it froze"],
-        paper: rgb(255, 232, 226),
-        ink: rgb(120, 30, 20),
-        accent: rgb(255, 100, 80),
-        place: (10, 52, 34, 32),
+        paper: TOMATO,
+        ink: INK,
+        accent: CREAM,
+        place: (27, 49, 23, 40),
     },
     Page {
         title: "Weather",
         lines: &["Cloudy with a chance", "of windows"],
-        paper: rgb(214, 244, 250),
-        ink: rgb(10, 80, 100),
-        accent: rgb(30, 180, 210),
-        place: (34, 58, 32, 30),
+        paper: rgb(190, 233, 250),
+        ink: INK,
+        accent: SKY,
+        place: (51, 44, 23, 39),
     },
 ];
 

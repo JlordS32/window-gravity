@@ -7,7 +7,7 @@ public static class Input {
     [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
     [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int x, int y, uint data, UIntPtr extra);
     [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
-    [DllImport("user32.dll")] public static extern IntPtr GetConsoleWindow();
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool SystemParametersInfo(uint action, uint value, string path, uint flags);
 }
 "@
 $ErrorActionPreference = "Stop"
@@ -27,6 +27,22 @@ function Picture($name) {
     $picture.Save("$out\$name.png")
 }
 
+$screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+$wall = New-Object System.Drawing.Bitmap $screen.Width, $screen.Height
+$paint = [System.Drawing.Graphics]::FromImage($wall)
+$paint.SmoothingMode = "AntiAlias"
+$paint.Clear([System.Drawing.ColorTranslator]::FromHtml("#2B2752"))
+$dot = New-Object System.Drawing.SolidBrush ([System.Drawing.ColorTranslator]::FromHtml("#3B366B"))
+$row = 0
+for ($y = 27; $y -lt $screen.Height; $y += 60) {
+    for ($x = 27 + ($row % 2) * 30; $x -lt $screen.Width; $x += 60) { $paint.FillEllipse($dot, $x, $y, 7, 7) }
+    $row++
+}
+$paint.Dispose()
+$wallFile = Join-Path $env:TEMP "window-gravity-wall.bmp"
+$wall.Save($wallFile, [System.Drawing.Imaging.ImageFormat]::Bmp)
+$null = [Input]::SystemParametersInfo(0x0014, 0, $wallFile, 3)
+
 Set-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced HideIcons 1
 Stop-Process -Name explorer -Force
 Start-Sleep 5
@@ -39,36 +55,41 @@ Start-Sleep 2
 Start-Process target\release\window-gravity.exe
 Start-Sleep 2
 Picture "1-before"
-Press 0x5B, 0x10, 0x47
-foreach ($frame in 1..6) { Start-Sleep -Milliseconds 150; Picture "2-fall-$frame" }
-Start-Sleep 5
-Picture "3-pile"
-
 function Button([int]$x, [int]$y, [uint32]$flags) {
     $null = [Input]::SetCursorPos($x, $y)
     Start-Sleep -Milliseconds 100
     [Input]::mouse_event($flags, 0, 0, 0, [UIntPtr]::Zero)
 }
 
-Button 900 900 0x0008
-Start-Sleep -Milliseconds 90
+Press 0x5B, 0x10, 0x47
+foreach ($frame in 1..6) { Start-Sleep -Milliseconds 150; Picture "2-fall-$frame" }
+Start-Sleep -Milliseconds 1200
+Picture "3-pile"
+
+Button 900 830 0x0008
+Start-Sleep -Milliseconds 120
 Picture "4-explosion"
-Button 900 900 0x0010
-Start-Sleep 4
-Button 960 420 0x0020
-Start-Sleep 2
+Button 900 830 0x0010
+Start-Sleep 3
+Button 960 450 0x0020
+Start-Sleep -Milliseconds 1200
 Picture "5-black-hole"
-Button 960 420 0x0040
-Start-Sleep 4
+Button 960 450 0x0040
+Start-Sleep 3
+
+Press 0x1B
+Start-Sleep 2
+Press 0x5B, 0x10, 0x47
+Start-Sleep 3
 Press 0x25
 Start-Sleep 3
 Picture "6-tilted"
 Press 0x28
-Start-Sleep 3
+Start-Sleep 4
 Button 300 950 0x0002
-foreach ($step in 1..14) { $null = [Input]::SetCursorPos(300 + $step * 40, 950 - $step * 50); Start-Sleep -Milliseconds 16 }
+foreach ($step in 1..10) { $null = [Input]::SetCursorPos(300 + $step * 70, 950 - $step * 55); Start-Sleep -Milliseconds 30 }
 [Input]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
-Start-Sleep -Milliseconds 120
+Start-Sleep -Milliseconds 200
 Picture "7-throw"
 Start-Sleep 3
 Press 0x1B
