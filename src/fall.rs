@@ -455,7 +455,7 @@ mod tests {
         let seen: Vec<Rect> = before.iter().map(|place| system::visible_rect_of(place.window).unwrap()).collect();
         assert!(seen.iter().any(|rect| (rect.bottom - work.bottom).abs() <= 1), "nothing is on the floor: {seen:?}");
         for (rect, body) in seen.iter().zip(&fall.world.bodies) {
-            assert!(rect.bottom <= work.bottom + 1);
+            assert!(rect.bottom <= work.bottom + 1, "{rect:?} is under {work:?}");
             assert!((rect.left as f32 - body.x).abs() < 2.0 && (rect.top as f32 - body.y).abs() < 2.0);
         }
         drop(fall);
