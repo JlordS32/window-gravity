@@ -43,7 +43,35 @@ Press 0x5B, 0x10, 0x47
 foreach ($frame in 1..6) { Start-Sleep -Milliseconds 150; Picture "2-fall-$frame" }
 Start-Sleep 5
 Picture "3-pile"
+
+function Button([int]$x, [int]$y, [uint32]$flags) {
+    $null = [Input]::SetCursorPos($x, $y)
+    Start-Sleep -Milliseconds 100
+    [Input]::mouse_event($flags, 0, 0, 0, [UIntPtr]::Zero)
+}
+
+Button 900 900 0x0008
+Start-Sleep -Milliseconds 90
+Picture "4-explosion"
+Button 900 900 0x0010
+Start-Sleep 4
+Button 960 420 0x0020
+Start-Sleep 2
+Picture "5-black-hole"
+Button 960 420 0x0040
+Start-Sleep 4
+Press 0x25
+Start-Sleep 3
+Picture "6-tilted"
+Press 0x28
+Start-Sleep 3
+Button 300 950 0x0002
+foreach ($step in 1..14) { $null = [Input]::SetCursorPos(300 + $step * 40, 950 - $step * 50); Start-Sleep -Milliseconds 16 }
+[Input]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
+Start-Sleep -Milliseconds 120
+Picture "7-throw"
+Start-Sleep 3
 Press 0x1B
 Start-Sleep 2
-Picture "4-back"
+Picture "8-back"
 Get-Process demo-windows, window-gravity | Select-Object ProcessName, Responding, CPU, WorkingSet64

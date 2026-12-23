@@ -1,22 +1,16 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
-#[cfg(windows)]
-mod app;
-#[cfg(windows)]
-mod desktop;
-#[cfg(windows)]
+mod effect;
 mod fall;
-#[cfg(windows)]
-mod hand;
-#[cfg_attr(not(windows), allow(dead_code))]
+mod home;
 mod physics;
+mod play;
+mod settings;
+mod sound;
+#[cfg_attr(windows, path = "windows/mod.rs")]
+#[cfg_attr(not(windows), path = "linux/mod.rs")]
+mod system;
 
-#[cfg(windows)]
 fn main() {
-    app::run();
-}
-
-#[cfg(not(windows))]
-fn main() {
-    eprintln!("Window Gravity only runs on Windows.");
+    system::run();
 }

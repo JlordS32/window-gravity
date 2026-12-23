@@ -20,3 +20,23 @@ jobs:
             target/release/window-gravity.exe
             README.md
             LICENSE
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y openbox xvfb
+      - run: cargo fmt --check
+      - run: cargo build --release --locked --bins --examples
+      - run: |
+          Xvfb :99 -screen 0 1600x900x24 &
+          sleep 2
+          DISPLAY=:99 openbox &
+          sleep 2
+          DISPLAY=:99 cargo test --release --locked -- --include-ignored
+      - uses: actions/upload-artifact@v4
+        with:
+          name: window-gravity-linux
+          path: |
+            target/release/window-gravity
+            README.md
+            LICENSE
