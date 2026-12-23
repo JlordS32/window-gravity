@@ -10,6 +10,7 @@ const FLIGHT: f32 = 0.25;
 const SETTLE: Duration = Duration::from_millis(300);
 const ARRIVE_WITHIN: Duration = Duration::from_millis(100);
 const FROZEN_WAIT: Duration = Duration::from_secs(2);
+const CHECK_RESTING_EVERY: Duration = Duration::from_millis(100);
 const LOOK_EVERY: Duration = Duration::from_millis(500);
 
 type Wanted = Box<dyn Fn(u32) -> bool>;
@@ -37,6 +38,7 @@ pub struct Fall {
     focused: isize,
     last: Instant,
     age: f32,
+    checked_at: Instant,
     looked_at: Instant,
     newcomers: Vec<isize>,
 }
@@ -77,6 +79,7 @@ impl Fall {
             focused: system::focused(),
             last: Instant::now(),
             age: 0.0,
+            checked_at: Instant::now(),
             looked_at: Instant::now(),
             newcomers: Vec::new(),
         };
@@ -129,14 +132,20 @@ impl Fall {
         self.last = Instant::now();
         self.age += passed;
         self.pieces.iter_mut().for_each(|piece| piece.age += passed);
-        self.notice_changes();
+        let checking = !self.resting() || self.checked_at.elapsed() > CHECK_RESTING_EVERY;
+        if checking {
+            self.checked_at = Instant::now();
+            self.notice_changes();
+        }
         self.notice_newcomers();
         if self.age > FLIGHT {
             self.follow_hand();
             self.world.advance(passed);
         }
         self.make_noise();
-        self.move_windows();
+        if checking || !self.resting() {
+            self.move_windows();
+        }
         self.show_effects();
     }
 
@@ -287,7 +296,7 @@ impl Drop for Fall {
         self.hand = None;
         self.effect = None;
         home::put_back(&self.places);
-        if system::is_there(self.focused) {
+        if !settings::get().title_bar_only && system::is_there(self.focused) {
             system::focus(self.focused);
         }
     }

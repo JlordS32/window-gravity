@@ -1,4 +1,4 @@
-use super::desktop::{rect_of, visible_rect_of, x};
+use super::desktop::{every_window, has_kind, rect_of, visible_rect_of, x};
 use std::sync::{Mutex, MutexGuard};
 use x11rb::connection::Connection;
 use x11rb::protocol::xproto::*;
@@ -100,6 +100,13 @@ fn frame_of(window: isize) -> Window {
     window
 }
 
+fn is_desktop(top: Window) -> bool {
+    let desktop = x().atoms._NET_WM_WINDOW_TYPE_DESKTOP;
+    let is_one = |&window: &isize| has_kind(window, desktop);
+    is_one(&(top as isize))
+        || every_window().iter().filter(|window| is_one(window)).any(|&window| frame_of(window) == top)
+}
+
 fn on_title_bar(window: isize, at: (i32, i32)) -> bool {
     let (Some(seen), Some(inside)) = (visible_rect_of(window), rect_of(window)) else { return false };
     let height = if inside.top > seen.top { inside.top - seen.top } else { TITLE_HEIGHT };
@@ -126,7 +133,7 @@ fn is_ours(event: &ButtonPressEvent, at: (i32, i32)) -> bool {
             state.pressed_at = at;
             true
         }
-        (2 | 3, None) if event.child != x11rb::NONE => false,
+        (2 | 3, None) if event.child != x11rb::NONE && !is_desktop(event.child) => false,
         (2, _) => {
             state.black_hole = true;
             true

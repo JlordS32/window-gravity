@@ -106,6 +106,7 @@ Pick one in the icon's menu.
 - A snapped window goes back to the same place and size, but Windows no longer treats it as snapped.
 - Monitors above or below each other each keep their own pile.
 - It makes no network connections.
+- To remove it, untick **Start with Windows**, choose **Quit** and delete the app. Its settings are in `%APPDATA%\Window Gravity`.
 
 ## Linux
 
@@ -115,10 +116,21 @@ Works on X11. Wayland doesn't let apps move each other's windows, so in a Waylan
 2. Run `./window-gravity` and press **Super+Shift+G** (Super is the Windows key).
 
 - Your window manager needs to follow the usual rules (EWMH). Most do.
-- There is no icon or menu. Settings are in `~/.config/window-gravity/settings.txt` and are read at the start. Press Ctrl+C in the terminal to quit.
+- There is no icon or menu. Press Ctrl+C in the terminal to quit.
 - Explosions and black holes are only drawn if a compositor is running. They work either way.
 - Sound needs `pacat` or `aplay`.
 - A window that was maximized goes back to maximized, but un-maximizing it later gives a size the app chose.
+
+Settings are in `~/.config/window-gravity/settings.txt` and are read at the start:
+
+```
+gravity = Moon
+sounds = yes
+title bar only = no
+hotkey = Win+Shift+G
+never drops = firefox
+never drops = xterm
+```
 
 ## How it works
 

@@ -187,17 +187,20 @@ pub fn find_windows(wanted: &dyn Fn(u32) -> bool) -> Vec<Place> {
         .collect()
 }
 
+pub fn has_kind(window: isize, kind: Atom) -> bool {
+    numbers(window as Window, x().atoms._NET_WM_WINDOW_TYPE).is_some_and(|kinds| kinds.contains(&kind))
+}
+
 fn can_fall(window: isize, desktop: Option<u32>) -> bool {
     let atoms = x().atoms;
     let states = states(window);
-    let kinds = numbers(window as Window, atoms._NET_WM_WINDOW_TYPE).unwrap_or_default();
     let on_desktop = number(window as Window, atoms._NET_WM_DESKTOP);
     let here = on_desktop.is_none() || on_desktop == desktop || on_desktop == Some(EVERY_DESKTOP);
     here && is_there(window)
         && !states.contains(&atoms._NET_WM_STATE_FULLSCREEN)
         && !states.contains(&atoms._NET_WM_STATE_SKIP_TASKBAR)
-        && !kinds.contains(&atoms._NET_WM_WINDOW_TYPE_DOCK)
-        && !kinds.contains(&atoms._NET_WM_WINDOW_TYPE_DESKTOP)
+        && !has_kind(window, atoms._NET_WM_WINDOW_TYPE_DOCK)
+        && !has_kind(window, atoms._NET_WM_WINDOW_TYPE_DESKTOP)
 }
 
 fn place_of(window: isize) -> Option<Place> {

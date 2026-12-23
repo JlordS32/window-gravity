@@ -85,10 +85,10 @@ impl Settings {
                     let planet = Planet::ALL.into_iter().find(|planet| planet.name().eq_ignore_ascii_case(value));
                     settings.planet = planet.unwrap_or(settings.planet);
                 }
-                "sounds" => settings.sounds = value != "no",
-                "title bar only" => settings.title_bar_only = value == "yes",
+                "sounds" => settings.sounds = !value.eq_ignore_ascii_case("no"),
+                "title bar only" => settings.title_bar_only = value.eq_ignore_ascii_case("yes"),
                 "hotkey" if parse_hotkey(value).is_some() => settings.hotkey = value.to_string(),
-                "never drops" if !value.is_empty() => settings.never.push(value.to_string()),
+                "never drops" if !value.is_empty() => settings.never.push(value.to_lowercase()),
                 _ => {}
             }
         }
@@ -183,6 +183,14 @@ mod tests {
             never: vec!["spotify.exe".to_string(), "code.exe".to_string()],
         };
         assert_eq!(Settings::read(&settings.write()), settings);
+    }
+
+    #[test]
+    fn capitals_make_no_difference() {
+        let text = "gravity = MOON\nsounds = No\ntitle bar only = Yes\nnever drops = XTerm\n";
+        let settings = Settings::read(text);
+        assert_eq!((settings.planet, settings.sounds, settings.title_bar_only), (Planet::Moon, false, true));
+        assert_eq!(settings.never, ["xterm"]);
     }
 
     #[test]

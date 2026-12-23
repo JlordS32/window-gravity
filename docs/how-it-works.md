@@ -43,7 +43,7 @@ This is the one thing that must never fail.
 ## Physics
 
 - Real windows can't turn. One whose middle hangs past the edge it rests on slides off instead of tipping, which keeps piles from looking like shelves. If something blocks its way, it shoves the window below it out from under it. If it is truly jammed for 0.9 seconds, it moves to a free layer and falls from there.
-- Windows shrink until together they cover half of the screen, otherwise there is no room for a pile. Some apps refuse to get that small. Once windows cover 70% of a screen, the next ones go to a new layer. Layers fall together but don't touch each other, so a pile never becomes a tower above the screen.
+- Windows shrink until together they cover half of the screen, otherwise there is no room for a pile. Some apps refuse to get that small. Once windows cover 70% of a screen, the next ones go to a new layer. Layers fall together but don't touch each other, so a drop never becomes a tower above the screen.
 - For the first quarter of a second windows fly from where they were to the nearest free spot in their layer. The space above the screen counts as free, unless another monitor is there. Each one starts with a small kick so the drop isn't stiff.
 - Monitors side by side are one space. A window can cross if it is above the other monitor's floor. Where floors differ, the lower monitor has a step. Monitors above or below each other are separate, or everything would end up on the lowest one.
 - The top is open only while gravity points down.
@@ -54,7 +54,7 @@ This is the one thing that must never fail.
 - Only one copy runs at a time. A second one says so and leaves, before it touches anything.
 - The hotkey is Win+Shift+G because Ctrl+Alt is the same as AltGr, which several European keyboards need for typing.
 - Esc only ever puts things back. Orders that arrive while windows are on their way back are ignored, so pressing Esc twice can't drop them again.
-- Esc, Space and the arrow keys are only taken while windows are loose. With "Grab by the title bar only" on, only Esc is, so you can type.
+- Esc, Space and the arrow keys are only taken while windows are loose. With "Grab by the title bar only" on, only Esc is, so you can type. The app you are using then also keeps the focus when everything goes back.
 - The mouse is watched only while windows are loose. On Windows the hook has its own thread, because Windows makes the whole mouse wait for it. It replaces normal dragging, which would trigger snapping to the screen edges.
 - Right and middle clicks work on loose windows and on the empty desktop. The taskbar always works normally.
 
