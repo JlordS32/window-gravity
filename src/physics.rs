@@ -1,0 +1,399 @@
+const STEP: f32 = 1.0 / 240.0;
+const GRAVITY: f32 = 3200.0;
+const TOP_SPEED: f32 = 4000.0;
+const BOUNCE: f32 = 0.35;
+const BOUNCE_ABOVE: f32 = 150.0;
+const FRICTION: f32 = 0.5;
+const TIP: f32 = 900.0;
+const SLOP: f32 = 0.5;
+const PUSH_APART: f32 = 2500.0;
+const STILL: f32 = 12.0;
+const REST_AFTER: f32 = 0.4;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Area {
+    pub left: f32,
+    pub top: f32,
+    pub right: f32,
+    pub bottom: f32,
+}
+
+#[derive(Clone, Debug)]
+pub struct Body {
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+    pub vx: f32,
+    pub vy: f32,
+    pub hold: Option<(f32, f32)>,
+    pub present: bool,
+    support: Option<(f32, f32)>,
+}
+
+impl Body {
+    pub fn new(x: f32, y: f32, w: f32, h: f32) -> Self {
+        Self { x, y, w, h, vx: 0.0, vy: 0.0, hold: None, present: true, support: None }
+    }
+
+    fn lightness(&self) -> f32 {
+        if self.hold.is_some() { 0.0 } else { 100_000.0 / (self.w * self.h).max(1.0) }
+    }
+
+    fn overlap(&self, other: &Body) -> (f32, f32) {
+        (
+            (self.x + self.w).min(other.x + other.w) - self.x.max(other.x),
+            (self.y + self.h).min(other.y + other.h) - self.y.max(other.y),
+        )
+    }
+    fn tipping(&self) -> f32 {
+        let middle = self.x + self.w / 2.0;
+        match self.support {
+            Some((left, _)) if middle < left => -1.0,
+            Some((_, right)) if middle > right => 1.0,
+            _ => 0.0,
+        }
+    }
+}
+
+struct Contact {
+    a: usize,
+    b: Option<usize>,
+    sideways: bool,
+    away: f32,
+    bounce: f32,
+    slippery: bool,
+    pressed: f32,
+    rubbed: f32,
+}
+
+pub struct World {
+    pub area: Area,
+    pub bodies: Vec<Body>,
+    spare: f32,
+    still: f32,
+}
+
+impl World {
+    pub fn new(area: Area) -> Self {
+        Self { area, bodies: Vec::new(), spare: 0.0, still: 0.0 }
+    }
+
+    pub fn wake(&mut self) {
+        self.still = 0.0;
+    }
+
+    pub fn resting(&self) -> bool {
+        self.still >= REST_AFTER
+    }
+    pub fn add(&mut self, mut body: Body) {
+        let Area { left, top, right, bottom } = self.area;
+        let last_x = (right - body.w).max(left);
+        let last_y = bottom - body.h;
+        body.x = body.x.clamp(left, last_x);
+        body.y = body.y.min(last_y);
+        let (want_x, want_y) = (body.x, body.y);
+        let mut xs = vec![want_x, left, last_x];
+        let mut ys = vec![want_y, last_y];
+        for other in &self.bodies {
+            xs.extend([other.x - body.w - 1.0, other.x + other.w + 1.0]);
+            ys.extend([other.y - body.h - 1.0, other.y + other.h + 1.0]);
+        }
+        let highest = self.bodies.iter().map(|other| other.y).fold(top, f32::min);
+        ys.push(highest - body.h - 1.0);
+        let mut nearest = f32::MAX;
+        for &x in xs.iter().filter(|&&x| x >= left && x <= last_x) {
+            for &y in ys.iter().filter(|&&y| y <= last_y) {
+                let spot = Body::new(x, y, body.w, body.h);
+                let free = self.bodies.iter().all(|other| {
+                    let (across, down) = spot.overlap(other);
+                    across <= 0.0 || down <= 0.0
+                });
+                let distance = (x - want_x).hypot(y - want_y);
+                if free && distance < nearest {
+                    nearest = distance;
+                    (body.x, body.y) = (x, y);
+                }
+            }
+        }
+        self.bodies.push(body);
+        self.wake();
+    }
+
+    pub fn advance(&mut self, seconds: f32) {
+        self.spare += seconds.min(0.05);
+        while self.spare >= STEP {
+            self.spare -= STEP;
+            if !self.resting() {
+                self.step();
+            }
+        }
+    }
+
+    fn step(&mut self) {
+        for body in self.bodies.iter_mut().filter(|body| body.present) {
+            if let Some((x, y)) = body.hold {
+                body.vx = (x - body.x) / STEP * 0.15;
+                body.vy = (y - body.y) / STEP * 0.15;
+            } else {
+                body.vy += GRAVITY * STEP;
+                body.vx += body.tipping() * TIP * STEP;
+            }
+            let speed = body.vx.hypot(body.vy);
+            if speed > TOP_SPEED {
+                body.vx *= TOP_SPEED / speed;
+                body.vy *= TOP_SPEED / speed;
+            }
+        }
+        let mut contacts = self.contacts();
+        for _ in 0..12 {
+            for contact in &mut contacts {
+                self.solve(contact);
+            }
+        }
+        for body in self.bodies.iter_mut().filter(|body| body.present) {
+            body.x += body.vx * STEP;
+            body.y += body.vy * STEP;
+        }
+        self.separate();
+
+        let moving =
+            self.bodies.iter().any(|body| body.present && (body.hold.is_some() || body.vx.hypot(body.vy) > STILL));
+        self.still = if moving { 0.0 } else { self.still + STEP };
+        if self.resting() {
+            for body in &mut self.bodies {
+                (body.vx, body.vy) = (0.0, 0.0);
+            }
+        }
+    }
+
+    fn contacts(&mut self) -> Vec<Contact> {
+        let area = self.area;
+        let mut contacts = Vec::new();
+        let tips: Vec<bool> = self.bodies.iter().map(|body| body.tipping() != 0.0).collect();
+        for body in &mut self.bodies {
+            body.support = None;
+        }
+        let mut touch = |bodies: &[Body], a: usize, b: Option<usize>, sideways: bool, away: f32| {
+            let speed = |body: &Body| if sideways { body.vx } else { body.vy };
+            let closing = (speed(&bodies[a]) - b.map_or(0.0, |b| speed(&bodies[b]))) * away;
+            contacts.push(Contact {
+                a,
+                b,
+                sideways,
+                away,
+                bounce: if closing < -BOUNCE_ABOVE { -closing * BOUNCE } else { 0.0 },
+                slippery: tips[a] || b.is_some_and(|b| tips[b]),
+                pressed: 0.0,
+                rubbed: 0.0,
+            });
+        };
+        for a in 0..self.bodies.len() {
+            if !self.bodies[a].present {
+                continue;
+            }
+            let body = &self.bodies[a];
+            if body.x <= area.left {
+                touch(&self.bodies, a, None, true, 1.0);
+            }
+            if body.x + body.w >= area.right {
+                touch(&self.bodies, a, None, true, -1.0);
+            }
+            if body.y + body.h >= area.bottom {
+                touch(&self.bodies, a, None, false, -1.0);
+                self.bodies[a].support = Some((f32::MIN, f32::MAX));
+            }
+            for b in a + 1..self.bodies.len() {
+                let (one, two) = (&self.bodies[a], &self.bodies[b]);
+                let (across, down) = one.overlap(two);
+                if !two.present || across <= 0.0 || down <= 0.0 {
+                    continue;
+                }
+                if across < down {
+                    let away = if one.x + one.w / 2.0 < two.x + two.w / 2.0 { -1.0 } else { 1.0 };
+                    touch(&self.bodies, a, Some(b), true, away);
+                } else {
+                    let one_above = one.y + one.h / 2.0 < two.y + two.h / 2.0;
+                    touch(&self.bodies, a, Some(b), false, if one_above { -1.0 } else { 1.0 });
+                    let (left, right) = (one.x.max(two.x), (one.x + one.w).min(two.x + two.w));
+                    let above = &mut self.bodies[if one_above { a } else { b }];
+                    let (far_left, far_right) = above.support.unwrap_or((left, right));
+                    above.support = Some((far_left.min(left), far_right.max(right)));
+                }
+            }
+        }
+        contacts
+    }
+
+    fn solve(&mut self, contact: &mut Contact) {
+        let light_a = self.bodies[contact.a].lightness();
+        let light_b = contact.b.map_or(0.0, |b| self.bodies[b].lightness());
+        let lightness = light_a + light_b;
+        if lightness == 0.0 {
+            return;
+        }
+        let (along, _) = self.closing(contact);
+        let before = contact.pressed;
+        contact.pressed = (before + (contact.bounce - along * contact.away) / lightness).max(0.0);
+        let push = (contact.pressed - before) * contact.away;
+        self.kick(contact, push, contact.sideways);
+
+        if contact.slippery {
+            return;
+        }
+        let (_, sliding) = self.closing(contact);
+        let before = contact.rubbed;
+        let grip = FRICTION * contact.pressed;
+        contact.rubbed = (before - sliding / lightness).clamp(-grip, grip);
+        self.kick(contact, contact.rubbed - before, !contact.sideways);
+    }
+    fn closing(&self, contact: &Contact) -> (f32, f32) {
+        let one = &self.bodies[contact.a];
+        let (vx, vy) = contact.b.map_or((0.0, 0.0), |b| (self.bodies[b].vx, self.bodies[b].vy));
+        let (dx, dy) = (one.vx - vx, one.vy - vy);
+        if contact.sideways { (dx, dy) } else { (dy, dx) }
+    }
+
+    fn kick(&mut self, contact: &Contact, push: f32, sideways: bool) {
+        for (index, push) in [(Some(contact.a), push), (contact.b, -push)] {
+            if let Some(index) = index {
+                let body = &mut self.bodies[index];
+                let change = push * body.lightness();
+                if sideways { body.vx += change } else { body.vy += change }
+            }
+        }
+    }
+
+    fn separate(&mut self) {
+        for _ in 0..4 {
+            for a in 0..self.bodies.len() {
+                for b in a + 1..self.bodies.len() {
+                    if self.bodies[a].present && self.bodies[b].present {
+                        self.push_apart(a, b);
+                    }
+                }
+            }
+            let area = self.area;
+            for body in self.bodies.iter_mut().filter(|body| body.present) {
+                body.x = body.x.min(area.right - body.w).max(area.left);
+                body.y = body.y.min(area.bottom - body.h);
+            }
+        }
+    }
+
+    fn push_apart(&mut self, a: usize, b: usize) {
+        let (one, two) = (&self.bodies[a], &self.bodies[b]);
+        let (across, down) = one.overlap(two);
+        let deep = across.min(down) - SLOP;
+        let lightness = one.lightness() + two.lightness();
+        if deep <= 0.0 || lightness == 0.0 {
+            return;
+        }
+        let sideways = across < down;
+        let first = if sideways {
+            one.x + one.w / 2.0 < two.x + two.w / 2.0
+        } else {
+            one.y + one.h / 2.0 < two.y + two.h / 2.0
+        };
+        let push = (deep * 0.4).min(PUSH_APART * STEP) / lightness * if first { -1.0 } else { 1.0 };
+        for (index, push) in [(a, push), (b, -push)] {
+            let body = &mut self.bodies[index];
+            let change = push * body.lightness();
+            if sideways { body.x += change } else { body.y += change }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const SCREEN: Area = Area { left: 0.0, top: 0.0, right: 1920.0, bottom: 1040.0 };
+
+    fn run(world: &mut World, seconds: f32) {
+        for _ in 0..(seconds * 60.0) as usize {
+            world.advance(1.0 / 60.0);
+        }
+    }
+
+    fn check_pile(world: &World) {
+        for (index, body) in world.bodies.iter().enumerate() {
+            assert!(body.x >= -0.1 && body.x + body.w <= 1920.1, "outside: {body:?}");
+            assert!(body.y + body.h <= 1040.1, "through the floor: {body:?}");
+            for other in &world.bodies[index + 1..] {
+                let (across, down) = body.overlap(other);
+                assert!(across.min(down) < 3.0, "{body:?} is inside {other:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn one_window_falls_bounces_and_rests_on_the_floor() {
+        let mut world = World::new(SCREEN);
+        world.add(Body::new(500.0, 100.0, 600.0, 400.0));
+        let mut bounced = false;
+        for _ in 0..300 {
+            world.advance(1.0 / 60.0);
+            bounced |= world.bodies[0].vy < -100.0;
+        }
+        assert!(bounced);
+        assert!(world.resting());
+        assert!((world.bodies[0].y - 640.0).abs() < 1.0);
+    }
+
+    #[test]
+    fn windows_that_start_in_the_same_place_make_a_pile() {
+        for count in 2..=15 {
+            let mut world = World::new(SCREEN);
+            for index in 0..count {
+                let size = 300.0 + (index * 37 % 200) as f32;
+                world.add(Body::new(600.0, 200.0, size, size * 0.7));
+            }
+            run(&mut world, 12.0);
+            check_pile(&world);
+            assert!(world.resting(), "{count} windows never settled");
+        }
+    }
+
+    #[test]
+    fn a_window_hanging_off_an_edge_slides_down() {
+        let mut world = World::new(SCREEN);
+        world.add(Body::new(600.0, 640.0, 500.0, 400.0));
+        world.add(Body::new(1050.0, 200.0, 500.0, 300.0));
+        run(&mut world, 8.0);
+        check_pile(&world);
+        assert!((world.bodies[1].y - 740.0).abs() < 2.0, "{:?}", world.bodies[1]);
+    }
+
+    #[test]
+    fn a_held_window_follows_the_hand_and_keeps_its_speed_when_let_go() {
+        let mut world = World::new(SCREEN);
+        world.add(Body::new(100.0, 640.0, 400.0, 400.0));
+        run(&mut world, 2.0);
+        world.wake();
+        for frame in 0..20 {
+            world.bodies[0].hold = Some((100.0 + frame as f32 * 20.0, 640.0 - frame as f32 * 20.0));
+            world.advance(1.0 / 60.0);
+        }
+        assert!((world.bodies[0].x - 480.0).abs() < 40.0);
+        world.bodies[0].hold = None;
+        assert!(world.bodies[0].vx > 600.0);
+        run(&mut world, 0.2);
+        assert!(world.bodies[0].x > 600.0);
+    }
+
+    #[test]
+    fn a_held_window_knocks_the_others_away() {
+        let mut world = World::new(SCREEN);
+        world.add(Body::new(100.0, 740.0, 300.0, 300.0));
+        world.add(Body::new(600.0, 740.0, 300.0, 300.0));
+        world.bodies[0].hold = Some((900.0, 700.0));
+        run(&mut world, 1.0);
+        assert!(world.bodies[1].x > 1150.0);
+        world.bodies[0].hold = Some((1620.0, 740.0));
+        run(&mut world, 1.0);
+        world.bodies[0].hold = None;
+        run(&mut world, 8.0);
+        check_pile(&world);
+    }
+}
