@@ -6,6 +6,8 @@ public static class Input {
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
     [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
     [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int x, int y, uint data, UIntPtr extra);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string kind, string title);
+    [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr window, int how);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool SystemParametersInfo(uint action, uint value, string path, uint flags);
 }
 "@
@@ -45,8 +47,9 @@ $null = [Input]::SystemParametersInfo(0x0014, 0, $wallFile, 3)
 Set-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced HideIcons 1
 Stop-Process -Name explorer -Force
 Start-Sleep 5
-Get-Process | Where-Object MainWindowTitle | Select-Object ProcessName, MainWindowTitle
-Get-Process | Where-Object MainWindowTitle -in "System Properties", "Performance Options" | Stop-Process -Force
+foreach ($title in "System Properties", "Performance Options") {
+    $null = [Input]::ShowWindow([Input]::FindWindow("#32770", $title), 0)
+}
 (New-Object -ComObject Shell.Application).MinimizeAll()
 Start-Sleep 1
 Start-Process target\release\examples\demo-windows.exe
