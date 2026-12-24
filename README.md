@@ -8,7 +8,8 @@
 <h3 align="center">Press a hotkey. Your open windows fall down.</h3>
 
 <p align="center">
-  A free toy for your real windows. They fall, bounce and pile up.<br>
+  A free, open source desktop physics toy for Windows and Linux.<br>
+  Like Google Gravity, but for your real windows. They fall, bounce and pile up.<br>
   Throw them, blow them up, or open a black hole. Press <b>Esc</b> and everything goes back.
 </p>
 
@@ -29,14 +30,14 @@
 </p>
 
 <p align="center">
-  <img src="docs/pictures/demo.gif" alt="Windows falling, exploding, being pulled into a black hole, being thrown and flying back" width="800">
+  <img src="docs/pictures/demo.gif" alt="Window Gravity on a desktop: open windows falling, exploding, being pulled into a black hole, being thrown and flying back" width="800">
 </p>
 
 ## The good bits
 
 <table>
   <tr>
-    <td width="50%" align="center"><img src="docs/pictures/3-pile.png" alt="Windows lying in a pile"><br><b>Drop.</b> Everything lands in a heap.</td>
+    <td width="50%" align="center"><img src="docs/pictures/3-pile.png" alt="Desktop windows lying in a pile after falling"><br><b>Drop.</b> Everything lands in a heap.</td>
     <td width="50%" align="center"><img src="docs/pictures/4-explosion.png" alt="A cartoon explosion among the windows"><br><b>Boom.</b> Right-click for an explosion.</td>
   </tr>
   <tr>
